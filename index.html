@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Henry & Diana — Wedding</title>
+  <meta name="description" content="Join us to celebrate our wedding. Details, RSVP, and more." />
+  <meta property="og:title" content="Henry & Diana — Wedding" />
+  <meta property="og:description" content="Join us to celebrate our wedding. Details, RSVP, and more." />
+  <meta property="og:image" content="images/Ey3DptU.jpeg" />
+  <meta name="theme-color" content="#faf6f1" />
+
+  <!-- Tailwind CSS CDN (no build needed) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            champagne: '#fdfbf7',
+            cocoa: '#4A3F35',
+            sage: '#A8B5A2',
+            rose: '#E8D6D0'
+          },
+          fontFamily: {
+            serif: ['"Playfair Display"', 'serif'],
+            sans: ['Inter', 'ui-sans-serif', 'system-ui']
+          },
+          boxShadow: {
+            soft: '0 10px 30px rgba(0,0,0,0.08)'
+          }
+        }
+      }
+    }
+  </script>
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&family=Playfair+Display:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    html { scroll-behavior: smooth; }
+    /* Subtle fade/slide for route transitions */
+    .route-enter { opacity: 0; transform: translateY(8px); }
+    .route-enter-active { opacity: 1; transform: translateY(0); transition: all .35s ease; }
+    /* Glass card */
+    .glass { background: rgba(255,255,255,.65); backdrop-filter: blur(10px); }
+
+    /* Simple confetti for the RSVP success */
+    .confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+    .confetti span { position: absolute; width: 8px; height: 14px; animation: fall 3.4s linear forwards; }
+    @keyframes fall { to { transform: translateY(110vh) rotate(720deg); opacity: .9; } }
+  </style>
+
+  <!--
+  README — How to deploy & connect Google Sheets + Email
+  ======================================================
+  1) Save this file as index.html and open it in a browser. It works without any build steps.
+  2) Replace RSVP_EVENT_DATE below if you want the countdown.
+  3) Google Sheets + Email hookup (Apps Script):
+     a) Create a Google Sheet with headers: timestamp,name,email,passcode,attendance,plusOnes,dietary,message,userAgent
+     b) In the sheet: Extensions → Apps Script. Paste this code and deploy:
+
+        function doPost(e) {
+          try {
+            const sheet = SpreadsheetApp.getActive().getSheetByName('RSVP') || SpreadsheetApp.getActive().insertSheet('RSVP');
+            const data = JSON.parse(e.postData.contents);
+            const row = [
+              new Date(), data.name, data.email, data.passcode, data.attendance,
+              data.plusOnes, data.dietary, data.message, data.userAgent,
+            ];
+            sheet.appendRow(row);
+            // Send email to hosts
+            MailApp.sendEmail({
+              to: 'henry.ho2706@gmail.com',
+              subject: `RSVP: ${data.name} — ${data.attendance}`,
+              htmlBody: `Name: ${data.name}<br>Email: ${data.email}<br>Attendance: ${data.attendance}<br>Plus Ones: ${data.plusOnes}<br>Dietary: ${data.dietary}<br>Message: ${data.message}`
+            });
+            return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+          } catch (err) {
+            return ContentService.createTextOutput(JSON.stringify({ ok: false, error: String(err) })).setMimeType(ContentService.MimeType.JSON);
+          }
+        }
+
+     c) File → Save. Then: Deploy → New deployment → type: Web app → Execute as: Me; Who has access: Anyone.
+        Copy the Web app URL and paste it into SCRIPT_URL below.
+
+  4) Optional: Host on GitHub Pages, Netlify, or any static host.
+  -->
+</head>
+
+<body class="min-h-screen bg-champagne text-cocoa font-sans">
+  <!-- Decorative background -->
+  <div class="fixed inset-0 -z-10">
+    <div class="absolute -top-20 -left-16 w-80 h-80 rounded-full bg-rose/50 blur-3xl"></div>
+    <div class="absolute top-40 -right-10 w-96 h-96 rounded-full bg-sage/50 blur-3xl"></div>
+  </div>
+
+  <!-- NAVBAR -->
+  <header class="sticky top-0 z-40 bg-white/70 backdrop-blur border-b border-black/5">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+      <a href="#/" class="font-serif text-2xl">H & D</a>
+      <nav class="hidden md:flex gap-6 text-sm">
+        <a href="#/" class="hover:opacity-70">Home</a>
+        <a href="#/details" class="hover:opacity-70">Details</a>
+        <a href="#/rsvp" class="hover:opacity-70 font-semibold">RSVP</a>
+      </nav>
+      <button id="themeToggle" class="px-3 py-1.5 rounded-xl bg-cocoa text-white text-xs shadow-soft">Toggle theme</button>
+    </div>
+  </header>
+
+  <!-- ROUTER OUTLET -->
+  <main id="app" class="max-w-6xl mx-auto px-4 py-10"></main>
+
+  <!-- FOOTER -->
+  <footer class="mt-16 border-t border-black/5">
+    <div class="max-w-6xl mx-auto px-4 py-10 text-sm flex flex-col md:flex-row items-center justify-between gap-4">
+      <p class="opacity-80">© <span id="year"></span> Henry & Diana</p>
+      <div class="flex gap-6 opacity-80">
+        <a href="#/details" class="hover:opacity-60">Schedule</a>
+        <a href="#/rsvp" class="hover:opacity-60">RSVP</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="confetti" class="confetti"></div>
+
+  <script>
+    // ===== CONFIG =====
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwT0vruQnAQ5wjZes5gX0R-ur_h_eFoHtE-WDweb1bipT5lLDqCWweJwvoJg__iwWToCA/exec';
+    const RSVP_PASS = 'Abc123';
+    const RSVP_EVENT_DATE = '2026-12-05T15:00:00'; // Example: 5 Dec 2026 3:00 PM local
+
+    // ===== UTILITIES =====
+    const qs = s => document.querySelector(s);
+    const app = qs('#app');
+    const routes = {};
+    const setRoute = (path, render) => routes[path] = render;
+    const navigate = (path) => { location.hash = path; };
+
+    function mount(el, html) {
+      el.innerHTML = html;
+      // route transition
+      el.classList.add('route-enter');
+      requestAnimationFrame(() => el.classList.add('route-enter-active'));
+      setTimeout(() => el.classList.remove('route-enter', 'route-enter-active'), 400);
+    }
+
+    function confettiBurst() {
+      const colors = ['#e9c46a','#f4a261','#e76f51','#2a9d8f','#264653'];
+      for (let i=0;i<80;i++) {
+        const s = document.createElement('span');
+        s.style.left = Math.random()*100 + 'vw';
+        s.style.top = -10 + 'px';
+        s.style.background = colors[Math.floor(Math.random()*colors.length)];
+        s.style.transform = `translateY(-10px) rotate(${Math.random()*360}deg)`;
+        s.style.animationDelay = (Math.random()*0.8)+'s';
+        qs('#confetti').appendChild(s);
+        setTimeout(() => s.remove(), 4000);
+      }
+    }
+
+    function timeUntil(dateStr) {
+      const target = new Date(dateStr);
+      const now = new Date();
+      const diff = target - now;
+      if (diff <= 0) return 'It\'s happening!';
+      const d = Math.floor(diff/86400000);
+      const h = Math.floor((diff%86400000)/3600000);
+      const m = Math.floor((diff%3600000)/60000);
+      return `${d} days, ${h} hours, ${m} minutes`;
+    }
+
+    function saveLocal(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
+    function getLocal(key, fallback=null) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback } catch { return fallback } }
+
+    // ===== PAGES =====
+    setRoute('#/', () => {
+      const countdown = timeUntil(RSVP_EVENT_DATE);
+      mount(app, `
+        <section class="grid md:grid-cols-2 gap-10 items-center">
+          <div class="glass rounded-2xl p-8 shadow-soft">
+            <h1 class="font-serif text-5xl md:text-6xl leading-tight">Henry & Diana</h1>
+            <p class="mt-4 text-lg opacity-80">We can\'t wait to celebrate with you.</p>
+            <div class="mt-6 p-4 rounded-xl bg-white/70">
+              <p class="text-sm uppercase tracking-wide opacity-70">Countdown</p>
+              <p id="countdown" class="text-2xl font-semibold mt-2">${countdown}</p>
+            </div>
+            <div class="mt-8 flex gap-3">
+              <a href="#/details" class="px-5 py-3 rounded-xl bg-cocoa text-white shadow-soft">Event details</a>
+              <a href="#/rsvp" class="px-5 py-3 rounded-xl bg-white border border-black/10 shadow-soft">RSVP</a>
+            </div>
+          </div>
+          <div>
+            <img src="images/Ey3DptU.jpeg" 
+     alt="Henry and Diana" 
+     class="rounded-2xl shadow-soft w-full object-cover" />
+          </div>
+        </section>
+        <!-- New Tiles Section -->
+    <section class="mt-12 grid md:grid-cols-3 gap-6">
+      <div class="bg-white/70 rounded-xl p-6 shadow-soft">
+        <h3 class="font-semibold">Ceremony</h3>
+        <p class="mt-2 opacity-80">2:30 PM at St. Example's Church, Sydney.</p>
+      </div>
+      <div class="bg-white/70 rounded-xl p-6 shadow-soft">
+        <h3 class="font-semibold">Reception</h3>
+        <p class="mt-2 opacity-80">6:00 PM at The Highline Venue – Sky Ballroom.</p>
+      </div>
+      <div class="bg-white/70 rounded-xl p-6 shadow-soft">
+        <h3 class="font-semibold">RSVP</h3>
+        <p class="mt-2 opacity-80">Please RSVP by 1 October 2026.</p>
+      </div>
+    </section>
+      `);
+    
+      // live update countdown
+      const el = qs('#countdown');
+      if (el) {
+        const t = setInterval(() => {
+          if (!el.isConnected) { clearInterval(t); return; }
+          el.textContent = timeUntil(RSVP_EVENT_DATE);
+        }, 1000*15);
+      }
+    });
+
+    setRoute('#/details', () => {
+      mount(app, `
+        <section class="space-y-10">
+          <div class="glass rounded-2xl p-8 shadow-soft">
+            <h2 class="font-serif text-4xl">Wedding Day</h2>
+            <p class="mt-3 opacity-80">Saturday, 5 December 2026</p>
+            <div class="mt-6 grid md:grid-cols-3 gap-6">
+              <div class="bg-white/70 rounded-xl p-5">
+                <h3 class="font-semibold">Ceremony</h3>
+                <p class="opacity-80 mt-1">3:00 PM · St Mary\'s Church</p>
+                <p class="opacity-70 text-sm">123 Church St, Sydney NSW</p>
+              </div>
+              <div class="bg-white/70 rounded-xl p-5">
+                <h3 class="font-semibold">Reception</h3>
+                <p class="opacity-80 mt-1">6:00 PM · The HIGHLINE Venue</p>
+                <p class="opacity-70 text-sm">Level 1, 462 Chapel Rd, Bankstown</p>
+              </div>
+              <div class="bg-white/70 rounded-xl p-5">
+                <h3 class="font-semibold">Dress code</h3>
+                <p class="opacity-80 mt-1">Black-tie optional · Classic elegance</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid md:grid-cols-2 gap-8">
+            <div class="glass rounded-2xl p-8 shadow-soft">
+              <h3 class="font-serif text-2xl">Travel & Parking</h3>
+              <ul class="mt-3 opacity-80 list-disc list-inside space-y-1">
+                <li>Street parking near the church; venue parking available on-site.</li>
+                <li>Uber/Taxi recommended between ceremony & reception.</li>
+                <li>Dietaries fully catered — please RSVP your needs.</li>
+              </ul>
+              <a href="#/rsvp" class="mt-6 inline-block px-5 py-3 rounded-xl bg-cocoa text-white shadow-soft">Send RSVP</a>
+            </div>
+            <div class="glass rounded-2xl p-2 shadow-soft">
+              <iframe title="Map" class="w-full h-[380px] rounded-2xl" style="border:0" loading="lazy" allowfullscreen
+                referrerpolicy="no-referrer-when-downgrade"
+                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3312.739!2d151.2093!3d-33.8688!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2z!5e0!3m2!1sen!2sau!4v1680000000000"></iframe>
+            </div>
+          </div>
+        </section>
+      `);
+    });
+
+    setRoute('#/rsvp', () => {
+      const prev = getLocal('rsvpData', {});
+      mount(app, `
+        <section class="max-w-2xl mx-auto">
+          <div class="glass rounded-2xl p-8 shadow-soft">
+            <h2 class="font-serif text-4xl">RSVP</h2>
+            <p class="opacity-80 mt-2">Please enter the invite passcode to unlock the RSVP form.</p>
+
+            <div id="gate" class="mt-6 flex gap-3 items-end">
+              <label class="flex-1">
+                <span class="block text-sm opacity-70">Passcode</span>
+                <input id="pass" type="password" class="mt-1 w-full rounded-xl border border-black/10 bg-white/80 px-4 py-3 focus:outline-none focus:ring-2 focus:ring-sage" placeholder="Enter passcode" />
+              </label>
+              <button id="unlock" class="px-5 py-3 rounded-xl bg-cocoa text-white shadow-soft">Unlock</button>
+            </div>
+
+            <form id="rsvpForm" class="mt-8 hidden space-y-5" novalidate>
+              <div class="grid md:grid-cols-2 gap-4">
+                <label>
+                  <span class="block text-sm opacity-70">Full name</span>
+                  <input name="name" required class="mt-1 w-full rounded-xl border border-black/10 bg-white/80 px-4 py-3" placeholder="e.g., Alex Guest" value="${prev.name??''}" />
+                </label>
+                <label>
+                  <span class="block text-sm opacity-70">Email</span>
+                  <input name="email" type="email" required class="mt-1 w-full rounded-xl border border-black/10 bg-white/80 px-4 py-3" placeholder="you@example.com" value="${prev.email??''}" />
+                </label>
+              </div>
+
+              <label>
+                <span class="block text-sm opacity-70">Attendance</span>
+                <select name="attendance" required class="mt-1 w-full rounded-xl border border-black/10 bg-white/80 px-4 py-3">
+                  <option value="">Select...</option>
+                  <option ${prev.attendance==='Church only'?'selected':''}>Church only</option>
+                  <option ${prev.attendance==='Reception only'?'selected':''}>Reception only</option>
+                  <option ${prev.attendance==='Both'?'selected':''}>Both</option>
+                  <option ${prev.attendance==='Regretfully cannot attend'?'selected':''}>Regretfully cannot attend</option>
+                </select>
+              </label>
+
+              <div class="grid md:grid-cols-2 gap-4">
+                <label>
+                  <span class="block text-sm opacity-70">Plus ones (number)</span>
+                  <input name="plusOnes" type="number" min="0" max="6" class="mt-1 w-full rounded-xl border border-black/10 bg-white/80 px-4 py-3" value="${prev.plusOnes??0}" />
+                </label>
+                <label>
+                  <span class="block text-sm opacity-70">Dietary requirements</span>
+                  <input name="dietary" class="mt-1 w-full rounded-xl border border-black/10 bg-white/80 px-4 py-3" placeholder="e.g., vegetarian, nut allergy" value="${prev.dietary??''}" />
+                </label>
+              </div>
+
+              <label class="hidden">
+                <span>Leave this empty</span>
+                <input name="_honeypot" />
+              </label>
+
+              <label>
+                <span class="block text-sm opacity-70">Message (optional)</span>
+                <textarea name="message" rows="3" class="mt-1 w-full rounded-xl border border-black/10 bg-white/80 px-4 py-3" placeholder="Any notes to us?">${prev.message??''}</textarea>
+              </label>
+
+              <div class="flex items-center gap-3">
+                <button class="px-5 py-3 rounded-xl bg-cocoa text-white shadow-soft" type="submit">Submit RSVP</button>
+                <div id="status" class="text-sm opacity-80" aria-live="polite"></div>
+              </div>
+            </form>
+          </div>
+        </section>
+      `);
+
+      // unlock logic
+      qs('#unlock').addEventListener('click', () => {
+        const val = qs('#pass').value.trim();
+        if (val === RSVP_PASS) {
+          qs('#gate').classList.add('hidden');
+          qs('#rsvpForm').classList.remove('hidden');
+          qs('#status').textContent = 'Passcode accepted. Please complete your RSVP.';
+        } else {
+          qs('#status').textContent = 'Incorrect passcode. Please try again.';
+        }
+      });
+
+      // submit logic
+     qs('#rsvpForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.currentTarget;
+  const data = Object.fromEntries(new FormData(form).entries());
+  if (data._honeypot) return; // bot
+
+  // Validate
+  if (!data.name || !data.email || !data.attendance) {
+    qs('#status').textContent = 'Please fill in name, email and attendance.';
+    return;
+  }
+  data.plusOnes = Number(data.plusOnes || 0);
+  data.passcode = RSVP_PASS;
+  data.userAgent = navigator.userAgent;
+
+  // Save locally
+  saveLocal('rsvpData', data);
+
+  qs('#status').textContent = 'Submitting…';
+
+  try {
+    if (!SCRIPT_URL || SCRIPT_URL.startsWith('PASTE_')) throw new Error('RSVP not yet connected. Add your Apps Script URL in the code.');
+    
+    const res = await fetch(SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+
+    let json;
+    try {
+      json = await res.json(); // Attempt to parse JSON
+    } catch(err) {
+      // If parsing fails, treat it as text
+      const text = await res.text().catch(() => '');
+      throw new Error('Invalid server response: ' + text);
+    }
+
+    if (res.ok && json.ok) {
+      qs('#status').textContent = 'Thank you! Your RSVP was recorded.';
+      confettiBurst();
+    } else {
+      throw new Error(json.error || 'Server error');
+    }
+  } catch(err) {
+    console.error('RSVP submission error:', err);
+    qs('#status').textContent = `Submission failed: ${err.message}`;
+  }
+});
+    });
+
+    // ===== ROUTER BOOTSTRAP =====
+    function router() {
+      const path = location.hash || '#/';
+      (routes[path] || routes['#/'])();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    window.addEventListener('hashchange', router);
+    window.addEventListener('load', () => {
+      qs('#year').textContent = new Date().getFullYear();
+      router();
+    });
+
+    // Theme toggle (light/dark)
+    qs('#themeToggle').addEventListener('click', () => {
+      document.documentElement.classList.toggle('dark');
+      document.body.classList.toggle('bg-neutral-900');
+      document.body.classList.toggle('text-neutral-100');
+    });
+  </script>
+</body>
+</html>
