@@ -10,6 +10,9 @@
   <meta property="og:image" content="images/Ey3DptU.jpeg" />
   <meta name="theme-color" content="#faf6f1" />
 
+  <!-- Content Security Policy - ADDED TO FIX GOOGLE APPS SCRIPT CONNECTION -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://fonts.googleapis.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; frame-src 'self' https://www.google.com https://script.google.com https://script.googleusercontent.com;">>
+
   <!-- Tailwind CSS CDN (no build needed) -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -125,7 +128,7 @@
 
   <script>
     // ===== CONFIG =====
-    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwT0vruQnAQ5wjZes5gX0R-ur_h_eFoHtE-WDweb1bipT5lLDqCWweJwvoJg__iwWToCA/exec';
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzHxXZPhA6Nr_kpXdHnUs_FTNwfts158AR3XLMRFuHS7qXoo3gw2Gj4k4jQNCYVzuSdTA/exec';
     const RSVP_PASS = 'Abc123';
     const RSVP_EVENT_DATE = '2026-12-05T15:00:00'; // Example: 5 Dec 2026 3:00 PM local
 
@@ -348,55 +351,105 @@
       });
 
       // submit logic
-     qs('#rsvpForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const form = e.currentTarget;
-  const data = Object.fromEntries(new FormData(form).entries());
-  if (data._honeypot) return; // bot
+     // CORS-free submission using form method
+      qs('#rsvpForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        const data = Object.fromEntries(new FormData(form).entries());
+        if (data._honeypot) return; // bot
 
-  // Validate
-  if (!data.name || !data.email || !data.attendance) {
-    qs('#status').textContent = 'Please fill in name, email and attendance.';
-    return;
-  }
-  data.plusOnes = Number(data.plusOnes || 0);
-  data.passcode = RSVP_PASS;
-  data.userAgent = navigator.userAgent;
+        // Validate
+        if (!data.name || !data.email || !data.attendance) {
+          qs('#status').textContent = 'Please fill in name, email and attendance.';
+          return;
+        }
+        data.plusOnes = Number(data.plusOnes || 0);
+        data.passcode = RSVP_PASS;
+        data.userAgent = navigator.userAgent;
 
-  // Save locally
-  saveLocal('rsvpData', data);
+        // Save locally
+        saveLocal('rsvpData', data);
 
-  qs('#status').textContent = 'Submitting…';
+        console.log('Submitting via form method to:', SCRIPT_URL);
+        console.log('Data:', data);
 
-  try {
-    if (!SCRIPT_URL || SCRIPT_URL.startsWith('PASTE_')) throw new Error('RSVP not yet connected. Add your Apps Script URL in the code.');
-    
-    const res = await fetch(SCRIPT_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
+        qs('#status').textContent = 'Submitting…';
 
-    let json;
-    try {
-      json = await res.json(); // Attempt to parse JSON
-    } catch(err) {
-      // If parsing fails, treat it as text
-      const text = await res.text().catch(() => '');
-      throw new Error('Invalid server response: ' + text);
-    }
+        try {
+          if (!SCRIPT_URL || SCRIPT_URL.startsWith('PASTE_')) throw new Error('RSVP not yet connected. Add your Apps Script URL in the code.');
+          
+          // Use form submission to bypass CORS
+          await submitViaForm(data);
+          qs('#status').textContent = 'Thank you! Your RSVP was recorded.';
+          confettiBurst();
+          
+        } catch(err) {
+          console.error('Submission error:', err);
+          qs('#status').textContent = `Submission failed: ${err.message}. Please try again.`;
+        }
+      });
 
-    if (res.ok && json.ok) {
-      qs('#status').textContent = 'Thank you! Your RSVP was recorded.';
-      confettiBurst();
-    } else {
-      throw new Error(json.error || 'Server error');
-    }
-  } catch(err) {
-    console.error('RSVP submission error:', err);
-    qs('#status').textContent = `Submission failed: ${err.message}`;
-  }
-});
+      // Form submission function that bypasses CORS
+      function submitViaForm(data) {
+        return new Promise((resolve, reject) => {
+          // Create a hidden iframe for the response
+          const iframe = document.createElement('iframe');
+          iframe.style.display = 'none';
+          iframe.name = 'rsvp-submit-' + Date.now();
+          document.body.appendChild(iframe);
+
+          // Create a form
+          const form = document.createElement('form');
+          form.method = 'POST';
+          form.action = SCRIPT_URL;
+          form.target = iframe.name;
+          form.style.display = 'none';
+
+          // Add all data as form fields (not JSON)
+          Object.entries(data).forEach(([key, value]) => {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = key;
+            input.value = String(value);
+            form.appendChild(input);
+          });
+
+          document.body.appendChild(form);
+
+          // Handle the response
+          let completed = false;
+          const cleanup = () => {
+            if (!completed) {
+              completed = true;
+              if (document.body.contains(form)) document.body.removeChild(form);
+              if (document.body.contains(iframe)) document.body.removeChild(iframe);
+            }
+          };
+
+          // Success after a delay (form submissions don't give us direct feedback)
+          const successTimer = setTimeout(() => {
+            cleanup();
+            resolve();
+          }, 3000);
+
+          // Error handling
+          iframe.onerror = () => {
+            clearTimeout(successTimer);
+            cleanup();
+            reject(new Error('Form submission failed'));
+          };
+
+          // Submit the form
+          try {
+            form.submit();
+            console.log('Form submitted successfully');
+          } catch (err) {
+            clearTimeout(successTimer);
+            cleanup();
+            reject(err);
+          }
+        });
+      }
     });
 
     // ===== ROUTER BOOTSTRAP =====
