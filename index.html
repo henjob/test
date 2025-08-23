@@ -9,8 +9,8 @@
   <meta property="og:description" content="Join us to celebrate our wedding. Details, RSVP, and more." />
   <meta property="og:image" content="images/Ey3DptU.jpeg" />
   <meta name="theme-color" content="#faf6f1" />
-
-  <!-- Content Security Policy - ADDED TO FIX GOOGLE APPS SCRIPT CONNECTION -->
+  
+  <!-- Content Security Policy - UPDATED TO ALLOW GOOGLE SCRIPTS -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://fonts.googleapis.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; frame-src 'self' https://www.google.com https://script.google.com https://script.googleusercontent.com;">>
 
   <!-- Tailwind CSS CDN (no build needed) -->
@@ -51,6 +51,137 @@
     .confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
     .confetti span { position: absolute; width: 8px; height: 14px; animation: fall 3.4s linear forwards; }
     @keyframes fall { to { transform: translateY(110vh) rotate(720deg); opacity: .9; } }
+
+    /* Pre-home page styles */
+    .pre-home { 
+      position: fixed; 
+      inset: 0; 
+      z-index: 1000; 
+      background: linear-gradient(135deg, #fdfbf7 0%, #f8f4ef 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 1;
+      transition: opacity 1s ease-in-out, visibility 1s ease-in-out;
+    }
+    
+    .pre-home.hidden { 
+      opacity: 0; 
+      visibility: hidden; 
+    }
+
+    .slideshow-container {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 2s ease-in-out;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+    }
+
+    .slide.active {
+      opacity: 0.6;
+    }
+
+    .slide::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(253,251,247,0.8) 0%, rgba(248,244,239,0.6) 100%);
+    }
+
+    .pre-home-content {
+      position: relative;
+      z-index: 10;
+      text-align: center;
+      color: #4A3F35;
+      max-width: 600px;
+      padding: 2rem;
+    }
+
+    .pre-home h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: 4.5rem;
+      font-weight: 400;
+      line-height: 1.1;
+      margin-bottom: 1rem;
+      letter-spacing: -0.02em;
+      opacity: 0;
+      transform: translateY(30px);
+      animation: fadeInUp 1.5s ease-out 0.5s forwards;
+    }
+
+    .pre-home .subtitle {
+      font-size: 1.25rem;
+      opacity: 0.8;
+      margin-bottom: 3rem;
+      font-weight: 300;
+      letter-spacing: 0.05em;
+      opacity: 0;
+      transform: translateY(20px);
+      animation: fadeInUp 1.5s ease-out 1s forwards;
+    }
+
+    .enter-button {
+      background: rgba(74, 63, 53, 0.9);
+      color: white;
+      border: 2px solid rgba(255,255,255,0.2);
+      padding: 1rem 2.5rem;
+      font-size: 1.1rem;
+      letter-spacing: 0.1em;
+      border-radius: 50px;
+      cursor: pointer;
+      transition: all 0.4s ease;
+      backdrop-filter: blur(10px);
+      opacity: 0;
+      transform: translateY(20px);
+      animation: fadeInUp 1.5s ease-out 1.5s forwards;
+    }
+
+    .enter-button:hover {
+      background: rgba(74, 63, 53, 1);
+      border-color: rgba(255,255,255,0.4);
+      transform: translateY(-2px);
+      box-shadow: 0 15px 35px rgba(74, 63, 53, 0.3);
+    }
+
+    @keyframes fadeInUp {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .slide-indicators {
+      position: absolute;
+      bottom: 2rem;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 0.5rem;
+      z-index: 10;
+    }
+
+    .indicator {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.4);
+      transition: all 0.3s ease;
+      cursor: pointer;
+    }
+
+    .indicator.active {
+      background: rgba(74, 63, 53, 0.8);
+      transform: scale(1.2);
+    }
   </style>
 
   <!--
@@ -77,10 +208,27 @@
               subject: `RSVP: ${data.name} — ${data.attendance}`,
               htmlBody: `Name: ${data.name}<br>Email: ${data.email}<br>Attendance: ${data.attendance}<br>Plus Ones: ${data.plusOnes}<br>Dietary: ${data.dietary}<br>Message: ${data.message}`
             });
-            return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+            return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON).setHeaders({
+              'Access-Control-Allow-Origin': '*',
+              'Access-Control-Allow-Methods': 'POST, OPTIONS',
+              'Access-Control-Allow-Headers': 'Content-Type'
+            });
           } catch (err) {
-            return ContentService.createTextOutput(JSON.stringify({ ok: false, error: String(err) })).setMimeType(ContentService.MimeType.JSON);
+            return ContentService.createTextOutput(JSON.stringify({ ok: false, error: String(err) })).setMimeType(ContentService.MimeType.JSON).setHeaders({
+              'Access-Control-Allow-Origin': '*',
+              'Access-Control-Allow-Methods': 'POST, OPTIONS',
+              'Access-Control-Allow-Headers': 'Content-Type'
+            });
           }
+        }
+        
+        function doOptions(e) {
+          return ContentService.createTextOutput('').setHeaders({
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Methods': 'POST, OPTIONS',
+            'Access-Control-Allow-Headers': 'Content-Type',
+            'Access-Control-Max-Age': '3600'
+          });
         }
 
      c) File → Save. Then: Deploy → New deployment → type: Web app → Execute as: Me; Who has access: Anyone.
@@ -91,44 +239,120 @@
 </head>
 
 <body class="min-h-screen bg-champagne text-cocoa font-sans">
-  <!-- Decorative background -->
-  <div class="fixed inset-0 -z-10">
-    <div class="absolute -top-20 -left-16 w-80 h-80 rounded-full bg-rose/50 blur-3xl"></div>
-    <div class="absolute top-40 -right-10 w-96 h-96 rounded-full bg-sage/50 blur-3xl"></div>
+  <!-- Pre-home slideshow page -->
+  <div id="preHome" class="pre-home">
+    <div class="slideshow-container">
+      <div class="slide active" style="background-image: url('images/Ey3DptU.jpeg')"></div>
+      <div class="slide" style="background-image: url('images/RU4FPTU.jpg')"></div>
+      <div class="slide" style="background-image: url('images/GG393SS.jpg')"></div>
+      <div class="slide" style="background-image: url('images/YHNI8.jpg')"></div>
+    </div>
+
+    <div class="pre-home-content">
+      <h1>Henry & Diana</h1>
+      <p class="subtitle">December 5, 2026 • Sydney</p>
+      <button class="enter-button" onclick="enterSite()">Enter Our Wedding</button>
+    </div>
+
+    <div class="slide-indicators">
+      <span class="indicator active" data-slide="0"></span>
+      <span class="indicator" data-slide="1"></span>
+      <span class="indicator" data-slide="2"></span>
+      <span class="indicator" data-slide="3"></span>
+    </div>
   </div>
 
-  <!-- NAVBAR -->
-  <header class="sticky top-0 z-40 bg-white/70 backdrop-blur border-b border-black/5">
-    <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
-      <a href="#/" class="font-serif text-2xl">H & D</a>
-      <nav class="hidden md:flex gap-6 text-sm">
-        <a href="#/" class="hover:opacity-70">Home</a>
-        <a href="#/details" class="hover:opacity-70">Details</a>
-        <a href="#/rsvp" class="hover:opacity-70 font-semibold">RSVP</a>
-      </nav>
-      <button id="themeToggle" class="px-3 py-1.5 rounded-xl bg-cocoa text-white text-xs shadow-soft">Toggle theme</button>
+  <!-- Main website content (hidden initially) -->
+  <div id="mainSite" style="display: none;">
+    <!-- Decorative background -->
+    <div class="fixed inset-0 -z-10">
+      <div class="absolute -top-20 -left-16 w-80 h-80 rounded-full bg-rose/50 blur-3xl"></div>
+      <div class="absolute top-40 -right-10 w-96 h-96 rounded-full bg-sage/50 blur-3xl"></div>
     </div>
-  </header>
 
-  <!-- ROUTER OUTLET -->
-  <main id="app" class="max-w-6xl mx-auto px-4 py-10"></main>
-
-  <!-- FOOTER -->
-  <footer class="mt-16 border-t border-black/5">
-    <div class="max-w-6xl mx-auto px-4 py-10 text-sm flex flex-col md:flex-row items-center justify-between gap-4">
-      <p class="opacity-80">© <span id="year"></span> Henry & Diana</p>
-      <div class="flex gap-6 opacity-80">
-        <a href="#/details" class="hover:opacity-60">Schedule</a>
-        <a href="#/rsvp" class="hover:opacity-60">RSVP</a>
+    <!-- NAVBAR -->
+    <header class="sticky top-0 z-40 bg-white/70 backdrop-blur border-b border-black/5">
+      <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+        <a href="#/" class="font-serif text-2xl">H & D</a>
+        <nav class="hidden md:flex gap-6 text-sm">
+          <a href="#/" class="hover:opacity-70">Home</a>
+          <a href="#/details" class="hover:opacity-70">Details</a>
+          <a href="#/rsvp" class="hover:opacity-70 font-semibold">RSVP</a>
+        </nav>
+        <button id="themeToggle" class="px-3 py-1.5 rounded-xl bg-cocoa text-white text-xs shadow-soft">Toggle theme</button>
       </div>
-    </div>
-  </footer>
+    </header>
+
+    <!-- ROUTER OUTLET -->
+    <main id="app" class="max-w-6xl mx-auto px-4 py-10"></main>
+
+    <!-- FOOTER -->
+    <footer class="mt-16 border-t border-black/5">
+      <div class="max-w-6xl mx-auto px-4 py-10 text-sm flex flex-col md:flex-row items-center justify-between gap-4">
+        <p class="opacity-80">© <span id="year"></span> Henry & Diana</p>
+        <div class="flex gap-6 opacity-80">
+          <a href="#/details" class="hover:opacity-60">Schedule</a>
+          <a href="#/rsvp" class="hover:opacity-60">RSVP</a>
+        </div>
+      </div>
+    </footer>
+  </div>
 
   <div id="confetti" class="confetti"></div>
 
   <script>
-    // ===== CONFIG =====
-    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzHxXZPhA6Nr_kpXdHnUs_FTNwfts158AR3XLMRFuHS7qXoo3gw2Gj4k4jQNCYVzuSdTA/exec';
+    // ===== PRE-HOME SLIDESHOW =====
+    let currentSlide = 0;
+    let slideInterval;
+
+    function initSlideshow() {
+      const slides = document.querySelectorAll('.slide');
+      const indicators = document.querySelectorAll('.indicator');
+
+      function showSlide(index) {
+        slides.forEach((slide, i) => {
+          slide.classList.toggle('active', i === index);
+        });
+        indicators.forEach((indicator, i) => {
+          indicator.classList.toggle('active', i === index);
+        });
+      }
+
+      function nextSlide() {
+        currentSlide = (currentSlide + 1) % slides.length;
+        showSlide(currentSlide);
+      }
+
+      // Auto-advance slides
+      slideInterval = setInterval(nextSlide, 4000);
+
+      // Manual indicator clicks
+      indicators.forEach((indicator, index) => {
+        indicator.addEventListener('click', () => {
+          currentSlide = index;
+          showSlide(currentSlide);
+          clearInterval(slideInterval);
+          slideInterval = setInterval(nextSlide, 4000);
+        });
+      });
+    }
+
+    function enterSite() {
+      const preHome = document.getElementById('preHome');
+      const mainSite = document.getElementById('mainSite');
+      
+      clearInterval(slideInterval);
+      
+      preHome.classList.add('hidden');
+      mainSite.style.display = 'block';
+      
+      setTimeout(() => {
+        router();
+      }, 500);
+    }
+
+    // ===== EXISTING CONFIG & FUNCTIONS =====
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwCINgrIo_ZqqZhgPvIEOTz8PHNMSN3tZ6AEhLiSEzRGpsv3b2m3NoYpOdgw1z0tP1lkw/exec';
     const RSVP_PASS = 'Abc123';
     const RSVP_EVENT_DATE = '2026-12-05T15:00:00'; // Example: 5 Dec 2026 3:00 PM local
 
@@ -262,7 +486,7 @@
             <div class="glass rounded-2xl p-2 shadow-soft">
               <iframe title="Map" class="w-full h-[380px] rounded-2xl" style="border:0" loading="lazy" allowfullscreen
                 referrerpolicy="no-referrer-when-downgrade"
-                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d6622.136834228032!2d151.0320106115483!3d-33.913638673097786!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x6b12bc11ca8d78df%3A0xe46244d46c81f5cb!2sThe%20Highline%20Venue!5e0!3m2!1sen!2sau!4v1755908984856!5m2!1sen!2sau"></iframe>
+                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3312.739!2d151.2093!3d-33.8688!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2z!5e0!3m2!1sen!2sau!4v1680000000000"></iframe>
             </div>
           </div>
         </section>
@@ -350,8 +574,7 @@
         }
       });
 
-      // submit logic
-     // CORS-free submission using form method
+      // CORS-free submission using form method
       qs('#rsvpForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         const form = e.currentTarget;
@@ -395,7 +618,25 @@
           // Create a hidden iframe for the response
           const iframe = document.createElement('iframe');
           iframe.style.display = 'none';
+          iframe.style.width = '0';
+          iframe.style.height = '0';
+          iframe.style.border = 'none';
           iframe.name = 'rsvp-submit-' + Date.now();
+          
+          // Listen for messages from the iframe (if Google Apps Script sends them)
+          const messageHandler = (event) => {
+            if (event.origin.includes('script.google')) {
+              window.removeEventListener('message', messageHandler);
+              cleanup();
+              if (event.data === 'success') {
+                resolve();
+              } else {
+                reject(new Error('Submission failed'));
+              }
+            }
+          };
+          window.addEventListener('message', messageHandler);
+
           document.body.appendChild(iframe);
 
           // Create a form
@@ -421,19 +662,32 @@
           const cleanup = () => {
             if (!completed) {
               completed = true;
+              window.removeEventListener('message', messageHandler);
               if (document.body.contains(form)) document.body.removeChild(form);
               if (document.body.contains(iframe)) document.body.removeChild(iframe);
             }
           };
 
-          // Success after a delay (form submissions don't give us direct feedback)
+          // Success after a delay (since form submissions usually work)
           const successTimer = setTimeout(() => {
+            console.log('Form submission completed (timeout method)');
             cleanup();
             resolve();
-          }, 3000);
+          }, 2000);
+
+          // Handle iframe load (usually means success for Google Apps Script)
+          iframe.onload = () => {
+            setTimeout(() => {
+              console.log('Form submission completed (iframe load)');
+              clearTimeout(successTimer);
+              cleanup();
+              resolve();
+            }, 500);
+          };
 
           // Error handling
           iframe.onerror = () => {
+            console.error('Iframe error occurred');
             clearTimeout(successTimer);
             cleanup();
             reject(new Error('Form submission failed'));
@@ -442,8 +696,9 @@
           // Submit the form
           try {
             form.submit();
-            console.log('Form submitted successfully');
+            console.log('Form submitted to Google Apps Script');
           } catch (err) {
+            console.error('Form submission error:', err);
             clearTimeout(successTimer);
             cleanup();
             reject(err);
@@ -461,14 +716,20 @@
     window.addEventListener('hashchange', router);
     window.addEventListener('load', () => {
       qs('#year').textContent = new Date().getFullYear();
-      router();
+      
+      // Initialize slideshow
+      initSlideshow();
+      
+      // Don't start the main router yet - wait for enterSite()
     });
 
-    // Theme toggle (light/dark)
-    qs('#themeToggle').addEventListener('click', () => {
-      document.documentElement.classList.toggle('dark');
-      document.body.classList.toggle('bg-neutral-900');
-      document.body.classList.toggle('text-neutral-100');
+    // Theme toggle (light/dark) - only works after entering main site
+    document.addEventListener('click', (e) => {
+      if (e.target.id === 'themeToggle') {
+        document.documentElement.classList.toggle('dark');
+        document.body.classList.toggle('bg-neutral-900');
+        document.body.classList.toggle('text-neutral-100');
+      }
     });
   </script>
 </body>
